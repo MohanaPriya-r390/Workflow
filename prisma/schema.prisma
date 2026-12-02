@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  jobTitle     String?
+  department   String?
+  bio          String?  @db.Text
+
+  createdTasks  Task[]           @relation("TaskCreator")
+  assignedTasks TaskAssignment[]
+  updatedNotes  SharedNote[]     @relation("SharedNoteUpdater")
+  chatMessages  ChatMessage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+}
+
+model Task {
+  id           String     @id @default(cuid())
+  title        String
+  description  String     @db.Text
+  startDate    DateTime
+  deadline     DateTime
+  status       TaskStatus @default(PENDING)
+  maxAssignees Int        @default(1)
+
+  createdById String
+  createdBy   User             @relation("TaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  assignees   TaskAssignment[]
+  milestones  TaskMilestone[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([deadline])
+  @@index([createdById])
+}
+
+model TaskMilestone {
+  id          String   @id @default(cuid())
+  title       String
+  isCompleted Boolean  @default(false)
+  position    Int      @default(0)
+
+  taskId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([taskId, position])
+}
+
+model TaskAssignment {
+  id         String   @id @default(cuid())
+  taskId     String
+  userId     String
+  assignedAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([userId])
+  @@index([taskId])
+}
+
+model SharedNote {
+  id      String @id @default(cuid())
+  slug    String @unique @default("team-notepad")
+  title   String @default("Team Shared Notepad")
+  content String @default("") @db.Text
+
+  updatedById String?
+  updatedBy   User?   @relation("SharedNoteUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ChatMessage {
+  id       String @id @default(cuid())
+  content  String @db.Text
+  senderId String
+  sender   User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([senderId])
+}
